@@ -882,8 +882,8 @@ func choiceAgent(agent db.Agent, settings db.AgentModelSetting) ModelChoiceAgent
 		ID: util.UUIDToString(agent.ID), OwnerID: util.UUIDToString(agent.OwnerID), RuntimeID: util.UUIDToString(agent.RuntimeID),
 		Model: agent.Model.String, ThinkingLevel: agent.ThinkingLevel.String, ModelProfileID: util.UUIDToString(settings.ModelProfileID),
 	}
-	if agent.CustomArgs != nil {
-		_ = json.Unmarshal(agent.CustomArgs, &a.CustomArgs)
+	if raw := agentCustomArgsRaw(agent); raw != nil {
+		_ = json.Unmarshal(raw, &a.CustomArgs)
 	}
 	if settings.DisallowedTools != nil {
 		_ = json.Unmarshal(settings.DisallowedTools, &a.DisallowedTools)

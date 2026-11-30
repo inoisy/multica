@@ -145,7 +145,7 @@ func forkWorkspaceIntegrationRoutes(r chi.Router, h *handler.Handler, queries *d
 
 func forkBindingRoutes(r chi.Router, h *handler.Handler) {
 	// eXpress binding-token redemption. Same rationale as Telegram.
-	r.Post("/api/express/binding/redeem", h.RedeemExpressBindingToken)
+	r.With(handler.RequireHumanActor).Post("/api/express/binding/redeem", h.RedeemExpressBindingToken)
 }
 
 func forkIssueRoutes(r chi.Router, h *handler.Handler) {

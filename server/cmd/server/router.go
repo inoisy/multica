@@ -515,6 +515,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	if h.TaskService != nil {
 		h.TaskService.AgentSecrets = opts.AgentSecrets
 	}
+	service.SetAgentSecrets(opts.AgentSecrets)
 	collabClient, err := collab.NewClient(os.Getenv("COLLAB_INTERNAL_URL"), os.Getenv("COLLAB_SECRET"))
 	if err != nil {
 		slog.Error("live doc editing disabled", "error", err)

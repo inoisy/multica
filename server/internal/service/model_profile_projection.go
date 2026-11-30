@@ -135,7 +135,7 @@ func ProfileFromAgentFields(ctx context.Context, q *db.Queries, agent db.Agent) 
 	if _, err := q.LockModelProfilesInWorkspace(ctx, agent.WorkspaceID); err != nil {
 		return agent, err
 	}
-	args := decodeArgs(agent.CustomArgs)
+	args := decodeArgs(agentCustomArgsRaw(agent))
 	if args == nil {
 		args = []string{}
 	}

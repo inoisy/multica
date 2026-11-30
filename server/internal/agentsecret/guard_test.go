@@ -43,7 +43,7 @@ var paramWriterFiles = map[string]bool{
 }
 
 func allowedAccess(file, typeName string) bool {
-	if file == codecHelpersFile {
+	if file == codecHelpersFile || file == "internal/service/agent_secrets_fork.go" {
 		return true
 	}
 	_, isParam := guardedParamFields[typeName]

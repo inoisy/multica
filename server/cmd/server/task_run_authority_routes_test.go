@@ -543,14 +543,15 @@ func TestEveryAgentConfigurationRouteRefusesMachineCredentials(t *testing.T) {
 
 	// Reads members use to pick a server, profile or repository stay open.
 	readable := map[string]string{
-		"GET /api/workspaces/{id}/":                             "workspace details every member loads",
-		"GET /api/workspaces/{id}/mcp-servers":                  "library members pick from for their own agents",
-		"GET /api/workspaces/{id}/runtime-profiles":             "profiles members pick for their own agents",
-		"GET /api/workspaces/{id}/runtime-profiles/{profileId}": "profiles members pick for their own agents",
-		"GET /api/workspaces/{id}/github/installations":         "connection state shown to every member",
-		"GET /api/workspaces/{id}/vcs/connections":              "connection state shown to every member",
-		"GET /api/workspaces/{id}/qoder":                        "connection state shown to every member",
-		"GET /api/workspaces/{id}/qoder/agents":                 "agents members pick through the saved connection",
+		"GET /api/workspaces/{id}/":                                           "workspace details every member loads",
+		"GET /api/workspaces/{id}/mcp-servers":                                "library members pick from for their own agents",
+		"GET /api/workspaces/{id}/runtime-profiles":                           "profiles members pick for their own agents",
+		"GET /api/workspaces/{id}/runtime-profiles/{profileId}":               "profiles members pick for their own agents",
+		"GET /api/workspaces/{id}/runtime-profiles/{profileId}/subscriptions": "fork: subs-run reads it with the run's task token",
+		"GET /api/workspaces/{id}/github/installations":                       "connection state shown to every member",
+		"GET /api/workspaces/{id}/vcs/connections":                            "connection state shown to every member",
+		"GET /api/workspaces/{id}/qoder":                                      "connection state shown to every member",
+		"GET /api/workspaces/{id}/qoder/agents":                               "agents members pick through the saved connection",
 	}
 	configRoute := func(pattern string) bool {
 		if pattern == "/api/workspaces/{id}/" {
