@@ -6,9 +6,8 @@ const STANDALONE_QUERY = "(display-mode: standalone)";
 
 /**
  * True when the web app runs as an installed PWA (a home-screen icon launched
- * without browser chrome). There is no address bar, back button or close button
- * in that window, so anything that navigates the window away from the app to a
- * file strands the reader.
+ * without browser chrome). There is no address bar or back button in that
+ * window, so a page that is a dead end in-app needs its own way out.
  *
  * iOS Safari reports its standalone mode through the non-standard
  * `navigator.standalone` as well as the `display-mode` media query; either one
@@ -41,4 +40,32 @@ function subscribe(onChange: () => void): () => void {
  */
 export function useIsStandalonePwa(): boolean {
   return useSyncExternalStore(subscribe, isStandalonePwa, () => false);
+}
+
+/**
+ * True in a web app added to the home screen on iPhone or iPad. Only there does
+ * opening a file strand the reader: iOS ignores `download` for PDFs and images
+ * and replaces the app's only window with the file, and a second window it opens
+ * has no way back. Installed apps elsewhere (desktop Chrome or Edge, Android)
+ * download natively and can close extra windows, so they keep browser behavior.
+ *
+ * `navigator.standalone` is also true in a macOS Safari web app ("Add to Dock"),
+ * which downloads natively too. Touch support tells iPhone and iPad (whose
+ * Safari presents itself as a Mac) apart from a Mac, as in the landing page's
+ * OS detection.
+ */
+export function isIosStandalonePwa(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true &&
+    navigator.maxTouchPoints > 1
+  );
+}
+
+// Both inputs are fixed for the lifetime of the page.
+const noSubscribe = () => () => {};
+
+/** Render-time `isIosStandalonePwa()`; `false` on the server, like `useIsStandalonePwa`. */
+export function useIsIosStandalonePwa(): boolean {
+  return useSyncExternalStore(noSubscribe, isIosStandalonePwa, () => false);
 }

@@ -96,7 +96,9 @@ export function AttachmentPreviewPage({
   const leave = useCallback(() => {
     if (!slug) return;
     const workspace = paths.workspace(slug);
-    backOrReplace(issueId ? workspace.issueDetail(issueRouteRef({ id: issueId, identifier: null })) : workspace.issues());
+    backOrReplace(
+      issueId ? workspace.issueDetail(issueRouteRef({ id: issueId, identifier: null })) : workspace.issues(),
+    );
   }, [slug, issueId, backOrReplace]);
 
   const restoredAddress = useRestoredViewState(HTML_PREVIEW_ADDRESS_KEY);

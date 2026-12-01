@@ -255,6 +255,7 @@ func TestRuntimePoolSharedAcrossWorkspaces(t *testing.T) {
 	// subs-run reads the pool with the run's task token.
 	read := withURLParams(newRequest("GET", "/x", nil), "id", otherWS, "profileId", theirs)
 	read.Header.Set("X-Actor-Source", "task_token")
+	read.Header.Set("X-Workspace-ID", otherWS) // Auth binds a task token to its run's workspace
 	pool := callSubscription(t, h.GetRuntimeProfileSubscriptions, read, http.StatusOK)
 	if pool["spend_order"] != "balanced" || len(pool["subscriptions"].([]any)) != 2 ||
 		pool["subscriptions"].([]any)[0].(map[string]any)["key"] != "subtest-c1" {
