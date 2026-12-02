@@ -1,0 +1,47 @@
+{
+  "page": {
+    "tabs": {
+      "pages": "Páginas"
+    }
+  },
+  "express": {
+    "section_title": "eXpress",
+    "page_description": "Converse com agentes no eXpress ou use /issue para criar uma tarefa.",
+    "not_enabled_title": "Integração com o eXpress não habilitada",
+    "not_enabled_description_prefix": "Defina",
+    "not_enabled_description_suffix": "no servidor para habilitar a instalação de bots do eXpress.",
+    "not_enabled_self_host_hint": "Quem hospeda por conta própria: veja o README do projeto para detalhes.",
+    "connected_bots": "Bots conectados",
+    "loading": "Carregando...",
+    "load_failed": "Falha ao carregar as instalações do eXpress",
+    "empty_title": "Nenhum bot conectado ainda",
+    "empty_description_prefix": "Abra um agente neste espaço de trabalho e clique em",
+    "empty_description_cta": "Conectar eXpress",
+    "empty_description_suffix": "para instalar um bot para ele.",
+    "revoked_badge": "revogado",
+    "installed_at_label": "Instalado {{when}}",
+    "disconnect": "Desconectar",
+    "disconnecting": "Desconectando...",
+    "disconnect_confirm_title": "Desconectar este bot do eXpress?",
+    "disconnect_confirm_description": "O bot deixará de receber mensagens do eXpress neste espaço de trabalho. O histórico de conversas no Multica é mantido; você pode reconectar depois a partir do mesmo agente.",
+    "disconnect_confirm_cancel": "Cancelar",
+    "toast_disconnected": "Bot do eXpress desconectado",
+    "toast_disconnect_failed": "Falha ao desconectar",
+    "bind_button": "Conectar eXpress",
+    "bind_button_title": "Conectar {{agent}} a um bot do eXpress",
+    "agent_bot_connected_label": "Conectado ao eXpress",
+    "agent_bot_disconnect_tooltip": "Desvincular este bot do eXpress do agente. O bot deixará de receber mensagens do eXpress.",
+    "connect_dialog_title": "Conectar um bot do eXpress",
+    "connect_dialog_description": "Peça ao administrador do seu CTS para registrar um bot com a URL do bot abaixo e cole o endereço do CTS, o bot_id e a secret_key que ele fornecer. As credenciais são verificadas na hora e o segredo é armazenado criptografado.",
+    "connect_submit": "Conectar",
+    "connect_submitting": "Conectando...",
+    "connect_cancel": "Cancelar",
+    "connect_success_toast": "Bot do eXpress conectado",
+    "connect_failed_toast": "Não foi possível conectar o bot do eXpress",
+    "bot_url_label": "URL do bot para o administrador do CTS",
+    "cts_url_label": "Endereço do CTS",
+    "bot_id_label": "bot_id",
+    "secret_key_label": "secret_key",
+    "bot_name_label": "Nome do bot (opcional)"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "nav": {
+    "subscriptions": "Assinaturas",
+    "pages": "Páginas",
+    "model_profiles": "Perfis de modelo"
+  },
+  "custom_pages": {
+    "title": "Páginas",
+    "description": "Páginas do espaço de trabalho disponíveis na barra lateral. Abra dentro do Multica ou em uma nova aba.",
+    "saved": "Páginas salvas",
+    "save_failed": "Não foi possível salvar as páginas",
+    "add": "Adicionar",
+    "save": "Salvar",
+    "saving": "Salvando...",
+    "loading": "Carregando...",
+    "empty_readonly": "Nenhuma página ainda. Proprietários e administradores do espaço de trabalho podem adicioná-las.",
+    "empty_editable": "Nenhuma página ainda. Clique em Adicionar para criar uma.",
+    "name": "Nome",
+    "url": "/takes/ ou https://...",
+    "open_mode": "Como abrir",
+    "embed": "Dentro do Multica",
+    "tab": "Nova aba",
+    "up": "Mover para cima",
+    "down": "Mover para baixo",
+    "open": "Abrir",
+    "delete": "Excluir",
+    "optional_description": "Descrição (opcional)",
+    "url_hint": "Use um caminho deste site (por exemplo /takes/) ou uma URL HTTPS. Sites externos podem bloquear a incorporação; abra-os em uma nova aba.",
+    "configure": "Configurar",
+    "page": "Página",
+    "load_failed": "Não foi possível carregar as páginas: {{error}}",
+    "not_found": "Página não encontrada.",
+    "all": "Todas as páginas",
+    "opens_in_tab": "Esta página abre em uma nova aba.",
+    "open_named": "Abrir “{{title}}”",
+    "add_page": "Adicionar página"
+  },
+  "section_tabs": {
+    "issues": "Tarefas",
+    "agents": "Agentes",
+    "modelProfiles": "Perfis de modelo",
+    "runtimes": "Runtimes",
+    "subscriptions": "Assinaturas"
+  },
+  "section_tabs_short": {
+    "modelProfiles": "Perfis",
+    "runtimes": "Runtimes"
+  }
+}

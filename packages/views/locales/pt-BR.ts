@@ -1,4 +1,13 @@
 import type { LocaleResources } from "@multica/core/i18n";
+import { withForkStrings } from "./fork";
+import forkAgents from "./pt-BR/fork/agents.json";
+import forkCommon from "./pt-BR/fork/common.json";
+import forkEditor from "./pt-BR/fork/editor.json";
+import forkIssues from "./pt-BR/fork/issues.json";
+import forkLayout from "./pt-BR/fork/layout.json";
+import forkRuntimes from "./pt-BR/fork/runtimes.json";
+import forkSettings from "./pt-BR/fork/settings.json";
+import forkUsage from "./pt-BR/fork/usage.json";
 import ptBRDocs from "./pt-BR/docs.json";
 import ptBRCommon from "./pt-BR/common.json";
 import ptBRAuth from "./pt-BR/auth.json";
@@ -55,4 +64,4 @@ const resources: LocaleResources = {
   billing: ptBRBilling,
 };
 
-export default resources;
+export default withForkStrings(resources, { agents: forkAgents, common: forkCommon, editor: forkEditor, issues: forkIssues, layout: forkLayout, runtimes: forkRuntimes, settings: forkSettings, usage: forkUsage });

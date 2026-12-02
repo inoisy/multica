@@ -1,0 +1,72 @@
+{
+  "page": {
+    "add_menu": {
+      "accounts": "Por contas",
+      "accounts_environment": "Adicionar um ambiente por contas",
+      "accounts_environment_hint": "Um pool de contas concedido a espaços de trabalho. As contas são conectadas na aba Contas"
+    },
+    "columns": {
+      "runs_24h": "Execuções, 24 h"
+    },
+    "rows": {
+      "runs_24h": "Execuções em 24 h: {{count}}",
+      "runs_unavailable": "Contagem de execuções indisponível"
+    },
+    "tabs": {
+      "environments": "Ambientes",
+      "accounts": "Contas"
+    }
+  },
+  "profiles": {
+    "form": {
+      "subscriptions_hint": "As assinaturas do Claude e do Codex são configuradas na página Assinaturas.",
+      "subscriptions_link": "Abrir Assinaturas"
+    }
+  },
+  "accounts": {
+    "pool_no_environments": "Nenhum ambiente usa este pool ainda",
+    "pool_environments": "Ambientes do pool",
+    "open_environment": "Abrir ambiente “{{name}}”"
+  },
+  "facts": {
+    "title": "Uso e fatos",
+    "kind": "Tipo",
+    "kinds": {
+      "via_accounts": "Por contas",
+      "own_login": "Login próprio",
+      "builtin": "Integrado"
+    },
+    "kind_hint": {
+      "via_accounts": "O claude/codex padrão sob uma conta do pool; o daemon prepara o login.",
+      "own_login": "Conectado na própria máquina: a conta é desconhecida e sua cota não é contabilizada.",
+      "builtin": "A CLI integrada da máquina; agentes de modelo não podem selecioná-la."
+    },
+    "selection": "Seleção",
+    "states": {
+      "active": "Usado nas últimas 24 h",
+      "reserve": "Em reserva",
+      "unused": "Não usado",
+      "closed": "Fechado para seleção"
+    },
+    "machine": "Máquina: {{status}}",
+    "runs_24h": "Execuções em 24 h",
+    "runs": "Execuções: {{count}}",
+    "unknown_account_runs": "Sem conta confirmada: {{count}}",
+    "accounts_24h": "Contas em 24 h",
+    "own_login_accounts": "Login próprio: a conta é desconhecida e a cota não é contabilizada.",
+    "selected_in": "Onde é selecionado",
+    "personal_profile": "perfil pessoal",
+    "shared_profile": "perfil compartilhado",
+    "rows": "linhas: {{rows}}",
+    "fallback": "Fallback do perfil",
+    "based_on": "Base dos perfis pessoais",
+    "hidden_profiles": "Perfis que você não pode ver: {{count}}",
+    "serves": "Atende os agentes",
+    "hidden_agents": "Agentes que você não pode ver: {{count}}",
+    "open_issues": "Tarefas abertas: {{count}}",
+    "removal": "Remoção",
+    "deletable": "Pode ser excluído: nada faz referência a ele",
+    "not_deletable": "Não pode ser excluído: agentes ou tarefas abertas fazem referência a ele",
+    "load_failed": "Não foi possível carregar"
+  }
+}

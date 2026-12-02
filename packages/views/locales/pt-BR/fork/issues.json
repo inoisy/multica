@@ -1,0 +1,11 @@
+{
+  "workflows": {
+    "editor": {
+      "preview_error": "Não foi possível carregar o briefing. Verifique o handler da etapa e tente novamente."
+    }
+  },
+  "model_profile": {
+    "label": "Perfil de modelo",
+    "assignee": "Perfil do responsável"
+  }
+}
