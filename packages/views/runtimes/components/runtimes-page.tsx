@@ -11,7 +11,6 @@ import {
 import {
   Check,
   Download,
-  KeyRound,
   Laptop,
   Loader2,
   Plus,
@@ -34,7 +33,6 @@ import {
 import { agentTaskSnapshotOptions } from "@multica/core/agents";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { runtimeProfileListOptions } from "@multica/core/runtimes";
-import { poolListOptions, subscriptionListOptions } from "@multica/core/subscriptions";
 import {
   runtimeListOptions,
   runtimeKeys,
@@ -68,8 +66,6 @@ import {
   MikaRuntimeChoice,
   type MikaRuntimeSelection,
 } from "./mika-runtime-choice";
-import { Skeleton } from "@multica/ui/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
 import {
   CollectionCreateButton,
   CollectionNoMatches,
@@ -84,7 +80,6 @@ import {
   type CollectionColumn,
   type CollectionGroup,
 } from "../../layout/collection-list";
-import { PAGE_GUTTER, PAGE_RAIL } from "../../layout/page-header";
 import { cn } from "@multica/ui/lib/utils";
 import { useNavigation } from "../../navigation";
 import { useRestoredScrollRef } from "../../platform/scroll-restoration";
@@ -95,8 +90,8 @@ import { RemoteRuntimeDialog } from "./remote-runtime-dialog";
 import { ConnectRemoteDialog } from "./connect-remote-dialog";
 import { ProviderLogo } from "./provider-logo";
 import { RuntimeList, buildWorkloadIndex } from "./runtime-list";
-import { AccountsOverview, NewPoolDialog } from "../accounts";
 import { RuntimesIntro } from "./runtimes-intro";
+import { AccountsAddMenuSection, MachineRunsCompact, machineRunsColumn, useRuntimesPageFork } from "./runtimes-page-fork";
 import { pendingRuntimeFromProfile } from "./pending-runtime";
 import { buildRuntimeMachines, type RuntimeMachine } from "./runtime-machines";
 import {
@@ -105,7 +100,6 @@ import {
   machineIcon,
   useHealthLabel,
 } from "./shared";
-import { useMachineRunFacts, type MachineRunFacts } from "./machine-run-facts";
 import { useT, useTimeAgo } from "../../i18n";
 
 export interface RuntimesPageProps {
@@ -120,9 +114,6 @@ export interface RuntimesPageProps {
 }
 
 type StatusFilter = "all" | "online" | "offline";
-
-const PAGE_TABS = ["environments", "accounts"] as const;
-type PageTab = (typeof PAGE_TABS)[number];
 const STATUS_FILTERS: StatusFilter[] = ["all", "online", "offline"];
 
 const COMING_SOON_SERVICES = [
@@ -195,19 +186,7 @@ export function RuntimesPage({
   const [qoderDialogOpen, setQoderDialogOpen] = useState(false);
   const [showConnectDialog, setShowConnectDialog] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [newEnvironmentOpen, setNewEnvironmentOpen] = useState(false);
-  // The tab is part of the address, so a link and a reload keep the same view.
-  const tab: PageTab = navigation.searchParams.get("tab") === "accounts" ? "accounts" : "environments";
-  const setTab = (next: PageTab) => {
-    const params = new URLSearchParams(navigation.searchParams);
-    if (next === "environments") params.delete("tab");
-    else params.set("tab", next);
-    const query = params.toString();
-    navigation.replace(query ? `${navigation.pathname}?${query}` : navigation.pathname);
-  };
-  const pools = useQuery(poolListOptions());
-  const subscriptions = useQuery(subscriptionListOptions());
-  const canCreateEnvironment = pools.data?.can_manage === true;
+  const fork = useRuntimesPageFork(wsId);
   const restoreScrollRef = useRestoredScrollRef("runtimes");
 
   const { data: runtimes = [], isLoading: runtimesLoading } = useQuery(
@@ -358,7 +337,7 @@ export function RuntimesPage({
     qoder,
     onAddMachine: () => setShowConnectDialog(true),
     onQoder: openQoder,
-    onAccountsEnvironment: canCreateEnvironment ? () => setNewEnvironmentOpen(true) : null,
+    onAccountsEnvironment: fork.onAccountsEnvironment,
   };
 
   const columns = useMemo<CollectionColumn<RuntimeRow>[]>(
@@ -405,15 +384,7 @@ export function RuntimesPage({
         width: 112,
         cell: (row) => <RuntimeWorkloadCell row={row} />,
       },
-      {
-        key: "runs",
-        header: t(($) => $.page.columns.runs_24h),
-        width: 104,
-        align: "end",
-        className: "tabular-nums",
-        cell: (row) =>
-          row.kind === "machine" ? <MachineRunsCell machine={row.machine} /> : null,
-      },
+      machineRunsColumn<RuntimeRow>(t(($) => $.page.columns.runs_24h), (row) => (row.kind === "machine" ? row.machine : null)),
       {
         key: "status",
         header: t(($) => $.page.columns.status),
@@ -507,9 +478,9 @@ export function RuntimesPage({
     <div className="flex min-h-0 flex-1 flex-col">
       <CollectionPageHeader
         icon={Server}
-        title={tab === "accounts" ? t(($) => $.page.tabs.accounts) : scopeLabels[statusFilter]}
+        title={fork.accounts ? fork.accountsTitle : scopeLabels[statusFilter]}
         menu={
-          tab === "accounts" ? undefined : <CollectionScopeItems
+          fork.accounts ? undefined : <CollectionScopeItems
             value={statusFilter}
             onChange={setStatusFilter}
             options={STATUS_FILTERS.map((filter) => ({
@@ -522,28 +493,10 @@ export function RuntimesPage({
         actions={<AddRuntimeMenu {...addMenuProps} />}
       />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value === "accounts" ? "accounts" : "environments")}>
-        <div className={cn("h-12 shrink-0 overflow-x-auto border-b [-webkit-overflow-scrolling:touch]", PAGE_GUTTER)}>
-          <TabsList variant="line" className="gap-0 p-0 group-data-horizontal/tabs:h-full">
-            {PAGE_TABS.map((value) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="h-full rounded-none px-2.5 text-label group-data-horizontal/tabs:after:bottom-0"
-              >
-                {t(($) => $.page.tabs[value])}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
+      {fork.tabs}
 
-      {tab === "accounts" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className={cn(PAGE_RAIL, PAGE_GUTTER, "flex flex-col gap-3 py-4 sm:py-6")}>
-            <AccountsOverview mode="manage" />
-          </div>
-        </div>
+      {fork.accounts ? (
+        fork.accountsView
       ) : showIntro ? (
         <RuntimesIntro
           action={
@@ -616,14 +569,7 @@ export function RuntimesPage({
       {qoderDialogOpen && (
         <RemoteRuntimeDialog onClose={() => setQoderDialogOpen(false)} />
       )}
-      {canCreateEnvironment && (
-        <NewPoolDialog
-          open={newEnvironmentOpen}
-          onOpenChange={setNewEnvironmentOpen}
-          wsId={wsId}
-          subscriptions={subscriptions.data?.subscriptions ?? []}
-        />
-      )}
+      {fork.dialogs}
       {showConnectDialog && (
         <ConnectRemoteDialog onClose={() => setShowConnectDialog(false)} />
       )}
@@ -646,7 +592,6 @@ function AddRuntimeMenu({
   qoder: QoderConnection | null;
   onAddMachine: () => void;
   onQoder: () => void;
-  /** Null for a reader who is not an instance admin: they cannot create an environment. */
   onAccountsEnvironment: (() => void) | null;
   trigger?: ReactElement;
   align?: "start" | "end";
@@ -689,20 +634,7 @@ function AddRuntimeMenu({
             onClick={onAddMachine}
           />
         </DropdownMenuGroup>
-        {onAccountsEnvironment ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t(($) => $.page.add_menu.accounts)}</DropdownMenuLabel>
-              <AddMenuItem
-                icon={<KeyRound className="size-4 text-muted-foreground" />}
-                title={t(($) => $.page.add_menu.accounts_environment)}
-                description={t(($) => $.page.add_menu.accounts_environment_hint)}
-                onClick={onAccountsEnvironment}
-              />
-            </DropdownMenuGroup>
-          </>
-        ) : null}
+        <AccountsAddMenuSection onAccountsEnvironment={onAccountsEnvironment} Item={AddMenuItem} />
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t(($) => $.page.add_menu.cloud_services)}</DropdownMenuLabel>
@@ -880,46 +812,6 @@ function WorkloadText({
   return (
     <span className="truncate tabular-nums text-foreground">
       {t(($) => $.machine.metrics.workload_hint, { running, queued })}
-    </span>
-  );
-}
-
-function MachineRunsCell({ machine }: { machine: RuntimeMachine }) {
-  const { t } = useT("runtimes");
-  const facts: MachineRunFacts = useMachineRunFacts(machine.runtimes);
-  return (
-    <span data-testid="machine-runs-24h">
-      {facts.status === "loading" ? (
-        <Skeleton className="h-4 w-8" />
-      ) : facts.status === "error" ? (
-        <span
-          className="text-destructive"
-          title={t(($) => $.page.rows.runs_unavailable)}
-          aria-label={t(($) => $.page.rows.runs_unavailable)}
-        >
-          —
-        </span>
-      ) : (
-        facts.runs
-      )}
-    </span>
-  );
-}
-
-/** The runs column drops out below the wide breakpoint; the name cell carries the figure there. */
-function MachineRunsCompact({ machine }: { machine: RuntimeMachine }) {
-  const { t } = useT("runtimes");
-  const facts = useMachineRunFacts(machine.runtimes);
-  return (
-    <span
-      className="shrink-0 tabular-nums text-muted-foreground @2xl:hidden"
-      data-testid="machine-runs-24h-compact"
-    >
-      {facts.status === "ready"
-        ? t(($) => $.page.rows.runs_24h, { count: facts.runs })
-        : facts.status === "error"
-          ? t(($) => $.page.rows.runs_unavailable)
-          : null}
     </span>
   );
 }
