@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   Check,
-  Cloud,
   Download,
   KeyRound,
   Laptop,
@@ -94,7 +93,6 @@ import { qoderOptions } from "@multica/core/runtimes/qoder";
 import { QODER_RUNTIME_LOCATOR } from "./qoder-detail-page";
 import { RemoteRuntimeDialog } from "./remote-runtime-dialog";
 import { ConnectRemoteDialog } from "./connect-remote-dialog";
-import { CloudRuntimeDialog } from "./cloud-runtime-dialog";
 import { ProviderLogo } from "./provider-logo";
 import { RuntimeList, buildWorkloadIndex } from "./runtime-list";
 import { AccountsOverview, NewPoolDialog } from "../accounts";
@@ -119,8 +117,6 @@ export interface RuntimesPageProps {
   hasLocalMachine?: boolean;
   /** The bundled daemon is starting but has not registered yet. */
   bootstrapping?: boolean;
-  /** Web SaaS-only Cloud Runtime entrypoint. */
-  cloudRuntimeEnabled?: boolean;
 }
 
 type StatusFilter = "all" | "online" | "offline";
@@ -187,7 +183,6 @@ export function RuntimesPage({
   localMachineName,
   hasLocalMachine,
   bootstrapping,
-  cloudRuntimeEnabled = false,
 }: RuntimesPageProps = {}) {
   const { t } = useT("runtimes");
   const isAuthLoading = useAuthStore((state) => state.isLoading);
@@ -199,7 +194,6 @@ export function RuntimesPage({
   const navigation = useNavigation();
   const [qoderDialogOpen, setQoderDialogOpen] = useState(false);
   const [showConnectDialog, setShowConnectDialog] = useState(false);
-  const [showCloudRuntimeDialog, setShowCloudRuntimeDialog] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [newEnvironmentOpen, setNewEnvironmentOpen] = useState(false);
   // The tab is part of the address, so a link and a reload keep the same view.
@@ -362,10 +356,8 @@ export function RuntimesPage({
     isDesktop,
     localMachineName: localMachineName ?? localMachine?.title ?? null,
     qoder,
-    cloudRuntimeEnabled,
     onAddMachine: () => setShowConnectDialog(true),
     onQoder: openQoder,
-    onCloudRuntime: () => setShowCloudRuntimeDialog(true),
     onAccountsEnvironment: canCreateEnvironment ? () => setNewEnvironmentOpen(true) : null,
   };
 
@@ -554,7 +546,6 @@ export function RuntimesPage({
         </div>
       ) : showIntro ? (
         <RuntimesIntro
-          cloudRuntimeEnabled={cloudRuntimeEnabled}
           action={
             <AddRuntimeMenu
               {...addMenuProps}
@@ -636,9 +627,6 @@ export function RuntimesPage({
       {showConnectDialog && (
         <ConnectRemoteDialog onClose={() => setShowConnectDialog(false)} />
       )}
-      {cloudRuntimeEnabled && showCloudRuntimeDialog && (
-        <CloudRuntimeDialog onClose={() => setShowCloudRuntimeDialog(false)} />
-      )}
     </div>
   );
 }
@@ -647,10 +635,8 @@ function AddRuntimeMenu({
   isDesktop,
   localMachineName,
   qoder,
-  cloudRuntimeEnabled,
   onAddMachine,
   onQoder,
-  onCloudRuntime,
   onAccountsEnvironment,
   trigger,
   align = "end",
@@ -658,10 +644,8 @@ function AddRuntimeMenu({
   isDesktop: boolean;
   localMachineName: string | null;
   qoder: QoderConnection | null;
-  cloudRuntimeEnabled: boolean;
   onAddMachine: () => void;
   onQoder: () => void;
-  onCloudRuntime: () => void;
   /** Null for a reader who is not an instance admin: they cannot create an environment. */
   onAccountsEnvironment: (() => void) | null;
   trigger?: ReactElement;
@@ -737,14 +721,6 @@ function AddRuntimeMenu({
                 ) : undefined
               }
               onClick={onQoder}
-            />
-          )}
-          {cloudRuntimeEnabled && (
-            <AddMenuItem
-              icon={<Cloud className="size-4 text-muted-foreground" />}
-              title={t(($) => $.cloud_runtime.action)}
-              description={t(($) => $.page.add_menu.cloud_runtime_hint)}
-              onClick={onCloudRuntime}
             />
           )}
           {COMING_SOON_SERVICES.map((service) => (
