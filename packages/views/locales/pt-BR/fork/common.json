@@ -1,0 +1,17 @@
+{
+  "express_bind": {
+    "page_title": "Vincule sua conta do eXpress",
+    "redeeming": "Vinculando sua conta...",
+    "needs_auth_description": "Entre no Multica para concluir o vínculo. O token do link associa sua conta do eXpress a este usuário do Multica, por isso você precisa estar conectado primeiro.",
+    "sign_in": "Entrar",
+    "done_title": "Conta vinculada.",
+    "done_description": "Sua próxima mensagem ao bot no eXpress irá direto para o agente. Você pode fechar esta aba.",
+    "error_title": "Não foi possível concluir o vínculo",
+    "error_admin_hint": "Se isso continuar acontecendo, envie outra mensagem ao bot no eXpress para receber um novo link.",
+    "error_missing_token": "O link está sem o token. Envie outra mensagem ao bot no eXpress para receber um novo.",
+    "error_expired": "Este link é inválido ou expirou (os links valem por 15 minutos). Envie outra mensagem ao bot para receber um novo.",
+    "error_already_bound": "Esta conta do eXpress já está vinculada a outro usuário do Multica. A transferência de contas exige desvincular explicitamente antes.",
+    "error_not_member": "Você entrou em uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, entre em contato com o administrador do espaço de trabalho."
+  }
+}

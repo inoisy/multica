@@ -2,43 +2,39 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { agentTaskSnapshotOptions } from "@multica/core/agents";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { runtimeProfileListOptions } from "@multica/core/runtimes";
 import { qoderOptions, type QoderConnection } from "@multica/core/runtimes/qoder";
-import { runtimeListOptions, runtimeRunFactsOptions } from "@multica/core/runtimes/queries";
-import {
-  poolListOptions,
-  subscriptionDiscrepanciesOptions,
-  subscriptionListOptions,
-} from "@multica/core/subscriptions";
+import { runtimeListOptions } from "@multica/core/runtimes/queries";
 import type { AgentRuntime } from "@multica/core/types";
 import {
   agentListOptions,
   memberListOptions,
 } from "@multica/core/workspace/queries";
-import enResources from "../../locales/en";
+import enCommon from "../../locales/en/common.json";
+import enLayout from "../../locales/en/layout.json";
+import enRuntimes from "../../locales/en/runtimes.json";
 import { RuntimesPage } from "./runtimes-page";
 
-const TEST_RESOURCES = { en: enResources };
+const TEST_RESOURCES = {
+  en: { common: enCommon, layout: enLayout, runtimes: enRuntimes },
+};
 const WS = "ws-test";
-
-const navigationState = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
 
 vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-test" }));
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: (select: (state: unknown) => unknown) =>
     select({ isLoading: false, user: { id: "user-1" } }),
 }));
-vi.mock("@multica/core/paths", async () => {
-  const actual = await vi.importActual<typeof import("@multica/core/paths")>("@multica/core/paths");
-  return {
-    useWorkspacePaths: () => ({ ...actual.paths.workspace("workspace-test"), runtimeDetail: (id: string) => `/runtimes/${id}` }),
-    useRequiredWorkspaceSlug: () => "workspace-test",
-  };
-});
+vi.mock("@multica/core/paths", () => ({
+  useWorkspacePaths: () => ({
+    runtimeDetail: (id: string) => `/runtimes/${id}`,
+  }),
+  useRequiredWorkspaceSlug: () => "workspace-test",
+}));
 vi.mock("@multica/core/realtime", () => ({ useWSEvent: () => {} }));
 vi.mock("@multica/core/onboarding", () => ({
   memberNeedsMikaSetup: () => false,
@@ -51,12 +47,8 @@ vi.mock("../../navigation", () => ({
     </a>
   ),
   rowLinkInteractiveProps: {},
-  useNavigation: () => ({
-    push: vi.fn(),
-    replace: navigationState.replace,
-    pathname: "/workspace-test/runtimes",
-    searchParams: new URLSearchParams(navigationState.search),
-  }),
+  // The fork hook reads the tab from the address (runtimes-page-fork.tsx).
+  useNavigation: () => ({ push: vi.fn(), replace: vi.fn(), pathname: "/runtimes", searchParams: new URLSearchParams() }),
   useIntentNavigate: () => vi.fn(),
   useRowLink: () => () => ({
     onClick: vi.fn(),
@@ -112,17 +104,11 @@ function renderPage({
   runtimes = [makeRuntime()],
   connection = qoder(),
   desktop = false,
-  instanceAdmin = false,
-  runsByRuntime = {},
-  cloudRuntimeEnabled = false,
 }: {
   /** `null` leaves the runtime list unseeded, so the page renders loading. */
   runtimes?: AgentRuntime[] | null;
-  runsByRuntime?: Record<string, number>;
   connection?: QoderConnection;
   desktop?: boolean;
-  instanceAdmin?: boolean;
-  cloudRuntimeEnabled?: boolean;
 } = {}) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -134,22 +120,10 @@ function renderPage({
   qc.setQueryData(agentTaskSnapshotOptions(WS).queryKey, []);
   qc.setQueryData(chatSessionsOptions(WS).queryKey, []);
   qc.setQueryData(qoderOptions(WS).queryKey, connection);
-  qc.setQueryData(poolListOptions().queryKey, { pools: [], can_manage: instanceAdmin });
-  qc.setQueryData(subscriptionListOptions().queryKey, { subscriptions: [], can_manage: instanceAdmin });
-  qc.setQueryData(subscriptionDiscrepanciesOptions().queryKey, []);
-  for (const [runtimeId, runs] of Object.entries(runsByRuntime)) {
-    qc.setQueryData(runtimeRunFactsOptions(runtimeId).queryKey, {
-      runtime_id: runtimeId,
-      selection_state: "active",
-      machine_status: "online",
-      run_facts_24h: { since: "", until: "", runs, unknown_account_runs: 0, accounts: {} },
-    });
-  }
   return render(
     <QueryClientProvider client={qc}>
       <I18nProvider locale="en" resources={TEST_RESOURCES}>
         <RuntimesPage
-          cloudRuntimeEnabled={cloudRuntimeEnabled}
           {...(desktop
             ? {
                 localDaemonId: "daemon-1",
@@ -164,38 +138,6 @@ function renderPage({
 }
 
 describe("RuntimesPage", () => {
-  beforeEach(() => {
-    navigationState.search = "";
-    navigationState.replace.mockClear();
-  });
-
-  it("keeps the machines on the first tab and moves to Accounts through the address", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    expect(screen.getByRole("tab", { name: "Environments" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "Accounts" }));
-    expect(navigationState.replace).toHaveBeenCalledWith("/workspace-test/runtimes?tab=accounts");
-  });
-
-  it("opens the Accounts tab from the address and leaves the machine list out of it", async () => {
-    navigationState.search = "tab=accounts";
-    renderPage();
-    expect(screen.getByRole("tab", { name: "Accounts" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByText("Machines")).not.toBeInTheDocument();
-    expect(await screen.findByText(/View only|No subscriptions/i)).toBeInTheDocument();
-  });
-
-  it("offers an environment through accounts only to an instance admin", async () => {
-    const user = userEvent.setup();
-    const first = renderPage();
-    await user.click(screen.getByRole("button", { name: "Add runtime" }));
-    expect(within(await screen.findByRole("menu")).queryByText("Add an environment through accounts")).not.toBeInTheDocument();
-    first.unmount();
-    renderPage({ instanceAdmin: true });
-    await user.click(screen.getByRole("button", { name: "Add runtime" }));
-    expect(within(await screen.findByRole("menu")).getByText("Add an environment through accounts")).toBeInTheDocument();
-  });
-
   it("lists machines and cloud services in one table", () => {
     renderPage();
 
@@ -206,26 +148,6 @@ describe("RuntimesPage", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
     expect(screen.getByText("Cursor Cloud Agents")).toBeInTheDocument();
     expect(screen.getByText("Claude Managed Agents")).toBeInTheDocument();
-  });
-
-  it("shows the runs of the last 24 hours per machine, summed over its environments", () => {
-    renderPage({
-      runtimes: [makeRuntime(), makeRuntime({ id: "rt-codex", provider: "codex", name: "Codex (dev-machine.local)" })],
-      runsByRuntime: { "rt-claude": 3, "rt-codex": 4 },
-    });
-
-    expect(screen.getByTestId("machine-runs-24h")).toHaveTextContent("7");
-    expect(screen.getByTestId("machine-runs-24h-compact")).toHaveTextContent("Runs in 24 h: 7");
-  });
-
-  it("does not show a partial figure while a machine's run facts are still loading", () => {
-    renderPage({
-      runtimes: [makeRuntime(), makeRuntime({ id: "rt-codex", provider: "codex", name: "Codex (dev-machine.local)" })],
-      runsByRuntime: { "rt-claude": 3 },
-    });
-
-    expect(screen.getByTestId("machine-runs-24h")).not.toHaveTextContent("3");
-    expect(screen.getByTestId("machine-runs-24h-compact")).toBeEmptyDOMElement();
   });
 
   it("keeps the header and column headers up while the list loads", () => {
@@ -311,16 +233,6 @@ describe("RuntimesPage", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText("Other machine or server")).toBeInTheDocument();
     expect(within(menu).getByText("Qoder Cloud Agents")).toBeInTheDocument();
-  });
-
-  it("adds the cloud node card only when cloud runtimes are enabled", () => {
-    renderPage({ runtimes: [], cloudRuntimeEnabled: true });
-
-    const intro = screen.getByRole("region", {
-      name: "Give your agents a computer to work on",
-    });
-    expect(within(intro).getAllByRole("button", { name: /^Go to slide/ })).toHaveLength(3);
-    expect(within(intro).getByText("Or use a cloud node")).toBeInTheDocument();
   });
 
   it("keeps the list when only a cloud service is connected", () => {

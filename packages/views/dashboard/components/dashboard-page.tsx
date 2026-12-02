@@ -85,7 +85,7 @@ import { ProjectFilter, SquadFilter, TimeRangeFilter } from "./dashboard-filters
 import { UsageTrendCard } from "./usage-trend-card";
 import { Leaderboard, type LeaderboardGroupBy } from "./leaderboard";
 import { ErrorsTab } from "./errors-tab";
-import { SubscriptionsContent } from "../../subscriptions";
+import { ForkDashboardTabContents, ForkDashboardTabTriggers, forkDashboardTab, hidesDashboardFilters, type ForkDashboardTab } from "./dashboard-page-fork";
 import {
   earliestReadableDay,
   effectiveRange,
@@ -111,7 +111,7 @@ const EMPTY_FAILURE_BY_SQUAD: import("@multica/core/types").DashboardFailureBySq
 const EMPTY_AGENTS: Agent[] = [];
 const EMPTY_SQUADS: Squad[] = [];
 
-type DashboardTab = "usage" | "errors" | "subscriptions";
+type DashboardTab = "usage" | "errors" | ForkDashboardTab;
 const TAB_QUERY_KEY = "tab";
 const DEFAULT_TAB: DashboardTab = "usage";
 
@@ -161,10 +161,9 @@ function useDataFreshness(
 /**
  * Workspace + project usage dashboard.
  *
- * Lives at `/{slug}/usage`. Tabs are split by the question the reader arrived
+ * Lives at `/{slug}/usage`. Two tabs, split by the question the reader arrived
  * with rather than by which rollup feeds them: Usage answers "what did this
- * cost", Errors answers "what broke", Subscriptions shows plan headroom.
- * Usage and Errors used to share one scrolling page,
+ * cost", Errors answers "what broke". They used to share one scrolling page,
  * where the failure breakdown sat below a leaderboard that could itself run to
  * thirty rows, and the only way to chart failures was to hide spend.
  *
@@ -239,8 +238,7 @@ export function DashboardPage() {
   // flipping tabs does not stack up history entries. An unknown ?tab= value
   // falls back to Usage rather than rendering nothing.
   const tabFromUrl = navigation.searchParams.get(TAB_QUERY_KEY);
-  const tab: DashboardTab =
-    tabFromUrl === "errors" || tabFromUrl === "subscriptions" ? tabFromUrl : DEFAULT_TAB;
+  const tab: DashboardTab = tabFromUrl === "errors" ? "errors" : (forkDashboardTab(tabFromUrl) ?? DEFAULT_TAB);
   const handleTabChange = (next: string) => {
     const params = new URLSearchParams(navigation.searchParams);
     if (next === DEFAULT_TAB) params.delete(TAB_QUERY_KEY);
@@ -665,57 +663,52 @@ export function DashboardPage() {
             >
               {t(($) => $.errors.title)}
             </TabsTrigger>
-            <TabsTrigger
-              value="subscriptions"
-              className="h-full shrink-0 rounded-none px-2.5 group-data-horizontal/tabs:after:bottom-0"
-            >
-              {t(($) => $.tab_subscriptions)}
-            </TabsTrigger>
+            <ForkDashboardTabTriggers className="h-full shrink-0 rounded-none px-2.5 group-data-horizontal/tabs:after:bottom-0" />
           </TabsList>
         </div>
-        {tab !== "subscriptions" ? (
-          <div className="flex shrink-0 items-center gap-1">
-            {tzLabel ? (
-              <span className="mr-1 hidden text-caption text-muted-foreground lg:inline">
-                {updatedLabel
-                  ? t(($) => $.header.timezone_and_updated, {
-                      tz: tzLabel,
-                      time: updatedLabel,
-                    })
-                  : tzLabel}
-              </span>
-            ) : null}
-            <TimeRangeFilter
-              days={days}
-              onChange={setSelectedDays}
-              maxDays={history.maxDays}
-              planForDays={(range) => planForRange(range, planLimits)}
-              onViewPlans={billingEnabled ? viewPlans : null}
-              ranges={ranges}
+        {hidesDashboardFilters(tab) ? null : (
+        <div className="flex shrink-0 items-center gap-1">
+          {tzLabel ? (
+            <span className="mr-1 hidden text-caption text-muted-foreground lg:inline">
+              {updatedLabel
+                ? t(($) => $.header.timezone_and_updated, {
+                    tz: tzLabel,
+                    time: updatedLabel,
+                  })
+                : tzLabel}
+            </span>
+          ) : null}
+          <TimeRangeFilter
+            days={days}
+            onChange={setSelectedDays}
+            maxDays={history.maxDays}
+            planForDays={(range) => planForRange(range, planLimits)}
+            onViewPlans={billingEnabled ? viewPlans : null}
+            ranges={ranges}
+          />
+          <ProjectFilter
+            projects={projects}
+            projectValue={projectValue}
+            onProjectChange={setProjectValue}
+          />
+          {squads.length > 0 ? (
+            <SquadFilter
+              squads={squads}
+              squadValue={squadValue}
+              onSquadChange={setSquadValue}
             />
-            <ProjectFilter
-              projects={projects}
-              projectValue={projectValue}
-              onProjectChange={setProjectValue}
-            />
-            {squads.length > 0 ? (
-              <SquadFilter
-                squads={squads}
-                squadValue={squadValue}
-                onSquadChange={setSquadValue}
-              />
-            ) : null}
-            <IconButton
-              label={t(($) => $.header.refresh)}
-              tooltipSide="bottom"
-              className="text-muted-foreground"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={isRefreshing ? "animate-spin" : undefined} />
-            </IconButton>
-          </div>
-        ) : null}
+          ) : null}
+          <IconButton
+            label={t(($) => $.header.refresh)}
+            tooltipSide="bottom"
+            className="text-muted-foreground"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+          >
+            <RefreshCw className={isRefreshing ? "animate-spin" : undefined} />
+          </IconButton>
+        </div>
+        )}
       </PageHeader>
 
       <div
@@ -854,9 +847,7 @@ export function DashboardPage() {
               />
             )}
           </TabsContent>
-          <TabsContent value="subscriptions">
-            <SubscriptionsContent />
-          </TabsContent>
+          <ForkDashboardTabContents />
         </div>
       </div>
     </Tabs>
