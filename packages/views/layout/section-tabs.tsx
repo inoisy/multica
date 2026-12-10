@@ -57,7 +57,7 @@ export function SectionTabs({ section, current, count }: { section: Section; cur
           const active = page === current;
           const className = cn(
             "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-label font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-            active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            active ? "bg-background text-foreground shadow-surface" : "text-muted-foreground hover:text-foreground",
           );
           if (active) {
             return (

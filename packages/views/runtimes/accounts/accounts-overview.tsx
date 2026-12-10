@@ -205,7 +205,7 @@ export function AccountsOverview({ mode }: { mode: "manage" | "view" }) {
           onClick={refresh}
           disabled={fetching}
         >
-          <RefreshCw className={fetching ? "animate-spin" : undefined} />
+          <RefreshCw className={fetching ? "animate-spin motion-reduce:animate-none" : undefined} />
         </Button>
         {canManage ? (
           <Button size="sm" onClick={() => setAdding(true)}>
