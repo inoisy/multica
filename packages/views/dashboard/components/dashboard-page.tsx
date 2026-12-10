@@ -705,7 +705,7 @@ export function DashboardPage() {
             onClick={handleRefresh}
             disabled={isRefreshing}
           >
-            <RefreshCw className={isRefreshing ? "animate-spin" : undefined} />
+            <RefreshCw className={isRefreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
           </IconButton>
         </div>
         )}

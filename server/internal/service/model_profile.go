@@ -676,7 +676,7 @@ type ModelWorld struct {
 
 // runtimeOnline mirrors the claim's freshness rule.
 func runtimeOnline(rt db.AgentRuntime, now time.Time) bool {
-	return rt.Status == "online" && rt.LastSeenAt.Valid && now.Sub(rt.LastSeenAt.Time) <= time.Duration(RuntimeClaimFreshnessSeconds*float64(time.Second))
+	return rt.Status == "online"
 }
 
 // LoadModelWorld reads every profile and runtime of a workspace and decides

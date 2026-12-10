@@ -325,6 +325,12 @@ describe("ActiveTaskRow", () => {
 });
 
 describe("ActiveTaskRow waiting for a model", () => {
+  const renderRow = (task: AgentTask) =>
+    renderWithI18n(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ActiveTaskRow task={task} issueId="issue-1" />
+      </QueryClientProvider>,
+    );
   const waiting = (over: Record<string, unknown>) =>
     ({
       source: "agent_profile", profile_id: "p1", profile_name: "Strong", issue_id: "", excluded_family: "", reason: "all_unavailable",
@@ -333,24 +339,22 @@ describe("ActiveTaskRow waiting for a model", () => {
     }) as AgentTask["model_choice"];
 
   it("says why a queued run waits and until when, from the reason code", () => {
-    renderWithI18n(<ActiveTaskRow task={makeTask({ status: "queued", model_choice: waiting({}) })} issueId="issue-1" />);
+    renderRow(makeTask({ status: "queued", model_choice: waiting({}) }));
     const reason = screen.getByTestId("task-wait-reason");
     expect(reason.textContent).toContain("Started from comment");
     expect(reason.textContent).toMatch(/every model unavailable \(Agent limit reached · until .*\) — the run waits/);
   });
 
   it("marks an estimated time as an estimate", () => {
-    renderWithI18n(
-      <ActiveTaskRow task={makeTask({ status: "queued", model_choice: waiting({ wait_reason_code: "provider_limit", wait_until_estimated: true }) })} issueId="issue-1" />,
-    );
+    renderRow(makeTask({ status: "queued", model_choice: waiting({ wait_reason_code: "provider_limit", wait_until_estimated: true }) }));
     expect(screen.getByTestId("task-wait-reason").textContent).toMatch(/Provider limit · about .*, estimate/);
   });
 
   it("shows no waiting line for a run that is not waiting for a model", () => {
-    renderWithI18n(<ActiveTaskRow task={makeTask({ status: "queued", model_choice: waiting({ reason: "primary", wait_reason_code: null }) })} issueId="issue-1" />);
+    renderRow(makeTask({ status: "queued", model_choice: waiting({ reason: "primary", wait_reason_code: null }) }));
     expect(screen.queryByTestId("task-wait-reason")).toBeNull();
     cleanup();
-    renderWithI18n(<ActiveTaskRow task={makeTask({ status: "running", model_choice: waiting({}) })} issueId="issue-1" />);
+    renderRow(makeTask({ status: "running", model_choice: waiting({}) }));
     expect(screen.queryByTestId("task-wait-reason")).toBeNull();
   });
 });
