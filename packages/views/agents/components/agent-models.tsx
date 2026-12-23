@@ -14,6 +14,7 @@ import type {
 } from "@multica/core/types";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { issueRouteRef, useWorkspacePaths } from "@multica/core/paths";
+import { isImeComposing } from "@multica/core/utils";
 import {
   agentModelsOptions,
   modelProfileListOptions,
@@ -566,6 +567,7 @@ export function AgentModels({
                 disabled={busy}
                 onChange={(event) => setTool(event.target.value)}
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) return;
                   if (event.key === "Enter") {
                     event.preventDefault();
                     addTool();

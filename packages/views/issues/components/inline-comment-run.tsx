@@ -28,6 +28,7 @@ import { callDetailsHidden, HiddenDetails, HiddenDetailsNotice } from "../../com
 import { buildSteps, groupSteps, isCallStep, isGroupRow, type TraceCallStep, type TraceRow, type TraceStep } from "../../common/task-transcript/build-steps";
 import { traceEventSummary, traceToolArgSummary } from "../../common/task-transcript/trace-event-presenter";
 import { redactSecrets } from "../../common/task-transcript/redact";
+import { commentHighlightQuietRowClass } from "./comment-highlight";
 import { runOutputKey } from "../utils/timeline-row-content";
 import { ReadonlyContent } from "../../editor";
 import { useLocale, useT, useTimeAgo } from "../../i18n";
@@ -38,7 +39,7 @@ import { SwitchQueuedAgentPicker } from "./switch-queued-agent-picker";
 import { countActiveRuntimeTasks, deriveQueuedWaitKind } from "./queued-agent-switch";
 import { TaskStatusIcon } from "./task-status-icon";
 import { useStatusLabel } from "./task-run-labels";
-import { commentRunOutput, isActiveCommentRun, showCommentRunInHeader, type CommentRun, type DeliveredSteer } from "./comment-runs";
+import { commentRunOutput, isActiveCommentRun, showCommentRunInHeader, type CommentRun, type CommentRunLog, type DeliveredSteer } from "./comment-runs";
 
 import { useRunAnimationVisibility, useRunDisclosureMotion } from "./use-run-comment-motion";
 
@@ -153,7 +154,7 @@ interface InlineCommentRunProps {
 
 export function InlineCommentRun(props: InlineCommentRunProps) {
   if (props.presentation === "header" && showCommentRunInHeader(props.run)) {
-    return <HeaderCommentRun run={props.run} viewState={props.viewState} />;
+    return <CommentRunLogButton run={props.run} viewState={props.viewState} />;
   }
   return <InlineCommentRunBody {...props} />;
 }
@@ -162,8 +163,12 @@ export function InlineCommentRun(props: InlineCommentRunProps) {
  * A replied run's log button in the comment header. The transcript, its
  * queries and the step builders mount only once the reader opens the log.
  */
-function HeaderCommentRun({ run, viewState }: { run: CommentRun; viewState?: InlineCommentRunState }) {
-  const { task } = run;
+export function CommentRunLogButton({ run, viewState, earlierOutput = false }: {
+  run: CommentRunLog;
+  viewState?: InlineCommentRunState;
+  /** An earlier comment from the run; only the run's own entry is a jump target. */
+  earlierOutput?: boolean;
+}) {
   const { t } = useT("issues");
   const [localFullLogOpen, setLocalFullLogOpen] = useState(false);
   const [localLogFromKeyboard, setLocalLogFromKeyboard] = useState(false);
@@ -176,7 +181,7 @@ function HeaderCommentRun({ run, viewState }: { run: CommentRun; viewState?: Inl
         setLocalLogFromKeyboard(event.detail === 0);
         setLocalFullLogOpen(true);
       };
-  return <span className="inline-flex shrink-0" data-comment-actions data-run-id={task.id}>
+  return <span className="inline-flex shrink-0" data-comment-actions data-run-id={earlierOutput ? undefined : run.task.id}>
     <Tooltip>
       <TooltipTrigger render={<Button type="button" size="icon-sm" variant="ghost"
         className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50"
@@ -191,7 +196,7 @@ function HeaderCommentRun({ run, viewState }: { run: CommentRun; viewState?: Inl
 }
 
 function HeaderTranscriptDialog({ run, logFromKeyboard, onOpenChange }: {
-  run: CommentRun;
+  run: CommentRunLog;
   logFromKeyboard: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -316,9 +321,10 @@ function InlineCommentRunBody({ run, className, viewState, showIdentity = false,
         data-run-slot-id={task.id}
         data-run-id={task.id}
         data-quiet-run-row
+        data-comment-highlighted={highlighted ? "true" : undefined}
         className={cn(
-          "min-w-0 text-label text-muted-foreground transition-colors duration-700",
-          highlighted && "rounded-md bg-[color-mix(in_srgb,var(--card)_95%,var(--brand)_5%)]",
+          "min-w-0 text-label text-muted-foreground",
+          commentHighlightQuietRowClass,
           className,
         )}
       >

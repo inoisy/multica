@@ -17,9 +17,6 @@ vi.mock("../navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../navigation")>()),
   AppLink: ({ href, children, ...props }: { href: string; children?: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
 }));
-vi.mock("@multica/core/issues/stores/issues-scope-store", () => ({
-  useIssuesScope: () => "all",
-}));
 vi.mock("@multica/core/issues/stores/my-issues-view-store", () => {
   const scopeState = { scope: "all", setScope: vi.fn() };
   return {

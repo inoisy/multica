@@ -56,10 +56,11 @@ type persistedTerminalTaskReport struct {
 	DurableWorkDir        string     `json:"durable_work_dir,omitempty"`
 	FailureReason         string     `json:"failure_reason,omitempty"`
 	NoToolCallsStarted    bool       `json:"no_tool_calls_started,omitempty"`
+	ProcessCleanupCheck   bool       `json:"process_cleanup_check,omitempty"`
 	RefusalCode           string     `json:"refusal_code,omitempty"`
+	QuotaResetAt          *time.Time `json:"quota_reset_at,omitempty"`
 	SessionRolloutMissing bool       `json:"session_rollout_missing,omitempty"`
 	RetiredSessionID      string     `json:"retired_session_id,omitempty"`
-	QuotaResetAt          *time.Time `json:"quota_reset_at,omitempty"`
 
 	PermanentRejectionCount   int        `json:"permanent_rejection_count,omitempty"`
 	FirstPermanentRejectionAt *time.Time `json:"first_permanent_rejection_at,omitempty"`
@@ -151,6 +152,7 @@ func persistedTerminalReport(report terminalTaskReport, createdAt time.Time) (pe
 		FailureReason:         report.failureReason,
 		RefusalCode:           report.refusalCode,
 		NoToolCallsStarted:    report.noToolCallsStarted,
+		ProcessCleanupCheck:   report.processCleanupCheck,
 		SessionRolloutMissing: report.sessionRolloutMissing,
 		RetiredSessionID:      report.retiredSessionID,
 		QuotaResetAt:          timePtr(report.quotaResetAt),
@@ -191,6 +193,7 @@ func (record persistedTerminalTaskReport) terminalReport() (terminalTaskReport, 
 		durableWorkDir:        record.DurableWorkDir,
 		failureReason:         record.FailureReason,
 		noToolCallsStarted:    record.NoToolCallsStarted,
+		processCleanupCheck:   record.ProcessCleanupCheck,
 		sessionRolloutMissing: record.SessionRolloutMissing,
 		retiredSessionID:      record.RetiredSessionID,
 		quotaResetAt:          derefTime(record.QuotaResetAt),

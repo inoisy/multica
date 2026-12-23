@@ -264,6 +264,9 @@ export function AgentAdvancedSettings({
                   {active.id === "general" && (
                     <div className="space-y-8">
                       <AgentDetailInspector
+                        // One form per user and agent: its pending edits and
+                        // save queue stay bound to who made them, and where.
+                        key={`${currentUserId}:${agent.id}`}
                         agent={agent}
                         runtime={runtime}
                         runtimes={runtimes}

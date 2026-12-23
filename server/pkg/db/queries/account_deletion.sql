@@ -137,6 +137,10 @@ WITH
 DELETE FROM mcp_oauth_grant
 WHERE mcp_oauth_grant.user_id = $1;
 
+-- name: DeleteMCPCallLogsByUser :exec
+DELETE FROM mcp_call_log
+WHERE user_id = $1;
+
 -- name: DeleteTaskTokensByUser :exec
 DELETE FROM task_token
 WHERE user_id = $1;
@@ -173,13 +177,6 @@ SELECT * FROM chat_session
 WHERE creator_id = $1
 ORDER BY created_at ASC, id ASC;
 
--- name: DeleteChatAttachmentsBySession :many
--- Files attached in a chat, returned so their stored objects can be removed
--- once the deletion commits.
-DELETE FROM attachment
-WHERE chat_session_id = $1
-RETURNING url;
-
 -- name: DeletePersonalDataByUser :exec
 -- Rows that only ever belonged to the account, in every workspace it ever
 -- joined: leaving a workspace keeps pins, unread markers and preferences, so
@@ -209,6 +206,9 @@ pinned_agents AS (
 ),
 remote_apps AS (
     DELETE FROM remote_app_connection WHERE scope = 'personal' AND owner_id = $1
+),
+lark_apps AS (
+    DELETE FROM lark_app_connection WHERE scope = 'personal' AND owner_id = $1
 ),
 composio AS (
     DELETE FROM user_composio_connection WHERE user_id = $1

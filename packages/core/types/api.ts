@@ -25,6 +25,10 @@ export interface CreateIssueRequest {
   /** ID-keyed custom-property values validated and persisted atomically with
    * the issue. */
   properties?: IssuePropertyValues;
+  /** Create and assign the issue without starting an agent/squad run. */
+  suppress_run?: boolean;
+  /** Ask the server to derive a concise title from `description` when `title` is empty. */
+  auto_title?: boolean;
 }
 
 export interface CreateCommentSubIssueManualRequest {
@@ -737,6 +741,53 @@ export interface McpOAuthGrant {
   scopes: PersonalAccessTokenScope[];
   last_used_at: string | null;
   created_at: string;
+}
+
+export type McpCallActionKind = "read" | "write";
+export type McpCallStatus = "ok" | "error" | "denied";
+
+export interface McpCallLog {
+  id: string;
+  workspace_id?: string | null;
+  user_id: string;
+  user_name?: string;
+  auth_type: "pat" | "oauth" | string;
+  token_id?: string | null;
+  grant_id?: string | null;
+  token_name: string;
+  token_prefix: string;
+  client_name: string;
+  tool_name: string;
+  action_kind: McpCallActionKind;
+  status: McpCallStatus;
+  error_message?: string;
+  duration_ms: number;
+  target_type?: string;
+  target_id?: string;
+  issue_id?: string | null;
+  issue_identifier?: string;
+  summary?: string;
+  idempotency_key?: string;
+  created_at: string;
+}
+
+export interface ListMcpCallLogsParams {
+  scope?: "me" | "workspace";
+  action?: "all" | "read" | "write";
+  status?: "all" | "ok" | "failed" | "error" | "denied";
+  client?: string;
+  comment_id?: string;
+  before?: string;
+  include_clients?: boolean;
+  limit?: number;
+}
+
+export interface ListMcpCallLogsResponse {
+  logs: McpCallLog[];
+  clients: string[];
+  has_more: boolean;
+  next_cursor?: string;
+  can_view_workspace?: boolean;
 }
 
 // Pagination

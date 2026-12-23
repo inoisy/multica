@@ -57,7 +57,7 @@ func TestDiscoveryMetadataEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("authorization server metadata splits web authorize and API token endpoints", func(t *testing.T) {
+	t.Run("authorization server metadata keeps same-origin authorize endpoint and RFC 9207 iss support", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil)
 		rec := httptest.NewRecorder()
 		svc.HandleAuthorizationServerMetadata(rec, req)
@@ -72,8 +72,11 @@ func TestDiscoveryMetadataEndpoints(t *testing.T) {
 		if body["issuer"] != "https://api.multica.ai" {
 			t.Errorf("issuer = %v", body["issuer"])
 		}
-		if body["authorization_endpoint"] != "https://multica.ai/oauth/authorize" {
+		if body["authorization_endpoint"] != "https://api.multica.ai/oauth/authorize" {
 			t.Errorf("authorization_endpoint = %v", body["authorization_endpoint"])
+		}
+		if body["authorization_response_iss_parameter_supported"] != true {
+			t.Errorf("authorization_response_iss_parameter_supported = %v", body["authorization_response_iss_parameter_supported"])
 		}
 		if body["token_endpoint"] != "https://api.multica.ai/oauth/token" {
 			t.Errorf("token_endpoint = %v", body["token_endpoint"])
@@ -84,38 +87,126 @@ func TestDiscoveryMetadataEndpoints(t *testing.T) {
 		if body["revocation_endpoint"] != "https://api.multica.ai/oauth/revoke" {
 			t.Errorf("revocation_endpoint = %v", body["revocation_endpoint"])
 		}
+
+		// GET /oauth/authorize on the API origin redirects to the web app consent page.
+		redirReq := httptest.NewRequest(http.MethodGet, "/oauth/authorize?client_id=moc_123&state=abc", nil)
+		redirRec := httptest.NewRecorder()
+		svc.HandleAuthorizeRedirect(redirRec, redirReq)
+		if redirRec.Code != http.StatusFound {
+			t.Fatalf("authorize redirect status = %d, want 302", redirRec.Code)
+		}
+		if loc := redirRec.Header().Get("Location"); loc != "https://multica.ai/oauth/authorize?client_id=moc_123&state=abc" {
+			t.Errorf("authorize redirect Location = %q", loc)
+		}
 	})
 }
 
 func TestValidateRedirectURIs(t *testing.T) {
 	valid := []string{
 		"https://claude.ai/api/mcp/auth_callback",
+		"https://127.0.0.1:8443/callback",
+		"https://[::1]:8443/callback",
+		"https://93.184.216.34./callback",
+		"https://claude.ai./api/mcp/auth_callback",
+		"https://1password.example/callback",
+		"https://123.example/callback",
+		"https://bücher.example/callback",
+		"https://xn--bcher-kva.example/callback",
+		"https://例子.example/callback?ref=%23",
+		"https://xn--fsqu00a.example/callback",
+		"https://93.184.216.34/callback",
+		"https://[2606:2800:220:1:248:1893:25c8:1946]/callback",
 		"http://127.0.0.1:54321/callback",
 		"http://localhost:8976/oauth/cb",
 		"http://[::1]:4321/cb",
 		"cursor://anysphere.cursor-deeplink/mcp/callback",
 		"vscode://mcp/callback",
+		"opencode://oauth/callback",
+		"com.example.harness:/oauth/callback",
+		"cline+dev://auth/cb",
 	}
+	// Host normalization is only used for classification; the registered URI
+	// must be returned unchanged so authorize/token exact matching still works.
 	for _, u := range valid {
-		if _, err := validateRedirectURIs([]string{u}); err != nil {
-			t.Errorf("expected %q to be valid, got error: %v", u, err)
+		got, err := validateRedirectURIs([]string{u})
+		if err != nil || len(got) != 1 || got[0] != u {
+			t.Errorf("validateRedirectURIs(%q) = %v, %v; want unchanged URI", u, got, err)
 		}
 	}
 
 	invalid := []string{
 		"",
 		"javascript:alert(1)",
+		"JAVASCRIPT:alert(1)",
 		"data:text/html,hi",
+		"file:///etc/passwd",
+		"vbscript:msgbox(1)",
+		"blob:https://example.com/uuid",
+		"about:blank",
+		"ftp://example.com/cb",
+		"mailto:user@example.com",
+		"tel:+1234567890",
+		"c:/windows/system32",
+		"x://callback",
+		"opencode:",
+		"opencode://user:pass@callback",
+		"opencode://callback#frag",
 		"http://evil.example.com/callback",
 		"https://10.0.0.1/callback",
 		"https://169.254.169.254/latest/meta-data",
 		"https://claude.ai/callback#frag",
-		"custom-unknown://callback",
+		"https://claude.ai/callback#",
+		"http://127.0.0.1:54321/callback#",
+		"opencode://callback#",
+		"https://user:pass@claude.ai/callback",
+		"http://evil.example@localhost:8976/oauth/cb",
+		"https://[fe80::1%25eth0]/callback",
+		"https://[fd00::1%25eth0]/callback",
+		"https://[::1%25lo0]/callback",
+		"https://0.0.0.1/callback",
+		"https://100.64.0.1/callback",
+		"https://100.100.100.200/callback",
+		"https://224.0.1.1/callback",
+		"https://[ff0e::1]/callback",
+		"https://[::169.254.169.254]/callback",
+		"https://[64:ff9b::169.254.169.254]/callback",
+		"https://[64:ff9b:1::1]/callback",
+		"https://[2002:a9fe:a9fe::1]/callback",
+		"https://[2001::1]/callback",
+		// Non-canonical spellings that browsers still parse as the same IPv4.
+		"https://100.64.0.1./callback",
+		"https://10.0.0.1./callback",
+		"https://0x64.0x40.0.1/callback",
+		"https://0144.0100.0.1/callback",
+		"https://1681915905/callback",
+		"https://100.64.1/callback",
+		"https://0xa9fea9fe/callback",
+		"https://１００.６４.０.１/callback",
+		"https://100。64。0。1/callback",
+		"https://１００．６４．０．１/callback",
+		"https://100.64.0.\u00ad1/callback",
+		"https://100.64.0.\u200b1/callback",
+		"https://100.64.0.%C2%AD1/callback",
+		"https://\u00ad/callback",
+		"https://\u0301invalid.example/callback",
+		"https://１０．０．０．１．/callback",
+		"https://" + strings.Repeat("a", 1100) + ".example/callback",
+		"https://999.1.1.1/callback",
+		// IPv4-mapped IPv6 spellings of non-public IPv4 addresses.
+		"https://[::ffff:100.64.0.1]/callback",
+		"https://[::ffff:a9fe:a9fe]/callback",
 	}
 	for _, u := range invalid {
 		if _, err := validateRedirectURIs([]string{u}); err == nil {
 			t.Errorf("expected %q to be rejected", u)
 		}
+	}
+
+	if got := formatRedirectHost("com.example.harness:/oauth/callback?foo=1"); got != "com.example.harness:/oauth/callback" {
+		t.Errorf("formatRedirectHost single-slash = %q", got)
+	}
+	if got := formatRedirectHost("opencode://oauth/callback?code=1"); got != "opencode://oauth/callback" {
+		t.Errorf("formatRedirectHost host-based = %q", got)
 	}
 }
 
