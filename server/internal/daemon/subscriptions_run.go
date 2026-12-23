@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/multica-ai/multica/server/internal/daemon/subscriptions"
+	"github.com/multica-ai/multica/server/internal/subscriptions"
 )
 
 // subscriptionSelector is created on first use so tests that build a bare

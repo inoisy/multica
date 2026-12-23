@@ -32,6 +32,7 @@ vi.mock("./inspector/thinking-prop-row", () => ({
 vi.mock("./inspector/service-tier-setting-field", () => ({
   ServiceTierSettingField: () => <div data-testid="service-tier-field" />,
 }));
+vi.mock("./agent-models", () => ({ AgentModels: () => null }));
 vi.mock("./agent-access-settings", () => ({
   AgentAccessSettings: () => <div>agent-access-settings</div>,
 }));

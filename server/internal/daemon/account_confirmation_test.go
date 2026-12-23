@@ -12,7 +12,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/multica-ai/multica/server/internal/daemon/subscriptions"
+	"github.com/multica-ai/multica/server/internal/subscriptions"
 )
 
 func TestPrepareSubscriptionConfirmsSnapshotBeforeReturningLaunch(t *testing.T) {

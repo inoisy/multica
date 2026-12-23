@@ -17,7 +17,9 @@ import { wecomInstallationsOptions } from "@multica/core/wecom";
 import { weixinInstallationsOptions } from "@multica/core/weixin";
 import { expressInstallationsOptions } from "@multica/core/express";
 import { useT } from "../../i18n";
-import enSettings from "../../locales/en/settings.json";
+import upstreamEnSettings from "../../locales/en/settings.json";
+import forkEnSettings from "../../locales/en/fork/settings.json";
+import { deepMerge } from "../../locales/fork";
 import { localVoiceAPI } from "../../platform/local-voice";
 import type { SettingsSearchEntry } from "./settings-search";
 import {
@@ -26,6 +28,12 @@ import {
   type ChannelIntegration,
 } from "./settings-navigation";
 import { browserNotificationSettingAvailable } from "./browser-notification-setting";
+
+// Fork strings (eXpress, Pages) live outside the upstream catalog.
+const enSettings = deepMerge(
+  upstreamEnSettings,
+  forkEnSettings,
+) as typeof upstreamEnSettings & typeof forkEnSettings;
 
 type SettingsTranslator = ReturnType<typeof useT<"settings">>["t"];
 
@@ -62,6 +70,7 @@ const PAGE_ENGLISH_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   members: [enSettings.page.tabs.members],
   security: ["Security", "secret scanning"],
   billing: [enSettings.page.tabs.billing],
+  pages: [enSettings.page.tabs.pages],
   workflows: [enSettings.page.tabs.workflows],
   taxonomy: [enSettings.page.tabs.taxonomy],
   "quick-actions": [enSettings.page.tabs.quick_actions],

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/daemon/localenv"
-	"github.com/multica-ai/multica/server/internal/daemon/subscriptions"
+	"github.com/multica-ai/multica/server/internal/subscriptions"
 	"github.com/multica-ai/multica/server/pkg/agent"
 	"github.com/multica-ai/multica/server/pkg/httptransport"
 	"github.com/multica-ai/multica/server/pkg/protocol"
