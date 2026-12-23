@@ -2657,6 +2657,9 @@ describe("SearchCommand", () => {
       await user.clear(input());
       await user.type(input(), "mode");
       expect(renderedValues()).toContain("setting:appearance#mode");
+      // The fork's Model profiles page also matches "mode" and ranks first.
+      expect(selectedValue()).toBe("page:modelProfiles");
+      fireEvent.keyDown(input(), { key: "ArrowDown" });
       expect(selectedValue()).toBe("command:theme");
       fireEvent.keyDown(input(), { key: "Enter" });
       expect(screen.getByRole("navigation", { name: "Current menu" })).toHaveTextContent("Change theme");

@@ -15,6 +15,7 @@ import { ListRow, rowParity, type RowParity } from "./list-row";
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQuery: () => ({ data: [] }),
+  useQueries: ({ combine }: { combine: (results: unknown[]) => unknown }) => combine([]),
 }));
 
 vi.mock("@multica/core/hooks", () => ({
