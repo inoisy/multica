@@ -14,10 +14,10 @@ import (
 )
 
 func TestClaudeTerminalResultStopsLingeringProcess(t *testing.T) {
-	claudeResultExitGraceNanos.Store(int64(150 * time.Millisecond))
+	claudeErrorResultGraceNanos.Store(int64(150 * time.Millisecond))
 	claudeTerminateGraceNanos.Store(int64(100 * time.Millisecond))
 	t.Cleanup(func() {
-		claudeResultExitGraceNanos.Store(0)
+		claudeErrorResultGraceNanos.Store(0)
 		claudeTerminateGraceNanos.Store(0)
 	})
 	for _, tc := range []struct {

@@ -6,7 +6,7 @@ function isObject(value: unknown): value is Json {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function deepMerge(base: Json, overlay: Json): Json {
+export function deepMerge(base: Json, overlay: Json): Json {
   const out: Json = { ...base };
   for (const [key, value] of Object.entries(overlay)) {
     const current = out[key];

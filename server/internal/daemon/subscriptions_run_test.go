@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/multica-ai/multica/server/internal/daemon/subscriptions"
+	"github.com/multica-ai/multica/server/internal/subscriptions"
 )
 
 func TestPrepareSubscriptionRun(t *testing.T) {

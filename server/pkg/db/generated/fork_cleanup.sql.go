@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deleteForkOrphans = `-- name: DeleteForkOrphans :exec
@@ -45,5 +47,21 @@ SELECT 1
 // the fork tables; they are swept here instead of in each of those paths.
 func (q *Queries) DeleteForkOrphans(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteForkOrphans)
+	return err
+}
+
+const deletePersonalProfilesByAgents = `-- name: DeletePersonalProfilesByAgents :exec
+WITH profiles AS (
+    DELETE FROM model_profile p
+    USING agent a
+    WHERE a.id = p.owner_agent_id AND a.kind = 'system' AND a.id = ANY($1::uuid[])
+    RETURNING p.id
+)
+DELETE FROM model_profile_option o WHERE o.profile_id IN (SELECT id FROM profiles)
+`
+
+// The personal model profiles of system agents about to be deleted.
+func (q *Queries) DeletePersonalProfilesByAgents(ctx context.Context, agentIds []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePersonalProfilesByAgents, agentIds)
 	return err
 }

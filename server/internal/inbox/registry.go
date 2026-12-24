@@ -50,6 +50,9 @@ var typeGroups = map[string]string{
 	"issue_created":      GroupNewIssues,
 
 	"issue_subscribed":         "",
+	// Personal snooze reminder created when snoozing an issue that is not
+	// currently in the caller's inbox (MUL-11141). Always delivered; never muted.
+	"issue_snoozed":            "",
 	"quick_create_done":        "",
 	"quick_create_failed":      "",
 	"quick_create_unconfirmed": "",
@@ -62,6 +65,9 @@ var typeGroups = map[string]string{
 	"project_owner_joined":          "",
 	// The agent is stopped until the person answers these.
 	"app_action_requested":  "",
+	// An agent asked this person a question on an issue (MUL-7067) and
+	// ended its turn waiting for the answer.
+	"agent_question":        "",
 	"app_action_reminder":   "",
 	"app_connect_requested": "",
 }
@@ -135,6 +141,12 @@ const SquadHandoffsPref = "squad_handoffs"
 // values stay strings: clients parse them as a string map and reject the whole
 // Inbox list otherwise.
 const SquadHandoffDetail = "squad_handoff"
+
+// ClosedByAnswerDetail is the agent_question details key naming the answer
+// comment that had already closed the question when its card was written. Such
+// a card starts out archived and unannounced. The key tells it apart from one
+// its recipient archived, so taking that answer back can deliver it.
+const ClosedByAnswerDetail = "closed_by_answer"
 
 // SquadResultDetail is the new_comment details key, set to "true", on the row
 // that delivers the final settled report of an agent/squad turn (MUL-10054,

@@ -176,7 +176,7 @@ func TestDeletingSystemAgentRemovesItsPersonalProfile(t *testing.T) {
 	if !ok {
 		t.Fatal("personal profile missing")
 	}
-	if err := r.q.DeleteSystemAgentByID(r.ctx, a.ID); err != nil {
+	if err := deleteSystemAgents(r.ctx, r.q, []pgtype.UUID{a.ID}, &ChatSessionDeletion{}); err != nil {
 		t.Fatal(err)
 	}
 	if r.count(`SELECT count(*) FROM model_profile WHERE id=$1`, p.ID) != 0 || r.count(`SELECT count(*) FROM model_profile_option WHERE profile_id=$1`, p.ID) != 0 {

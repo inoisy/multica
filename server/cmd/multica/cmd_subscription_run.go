@@ -21,7 +21,7 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/cli"
 	"github.com/multica-ai/multica/server/internal/daemon"
-	"github.com/multica-ai/multica/server/internal/daemon/subscriptions"
+	"github.com/multica-ai/multica/server/internal/subscriptions"
 )
 
 // Manual runs: an instance admin starts claude or codex by hand on one

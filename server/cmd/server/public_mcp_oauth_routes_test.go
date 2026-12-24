@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -19,11 +20,106 @@ import (
 	"github.com/multica-ai/multica/server/internal/analytics"
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/events"
+	"github.com/multica-ai/multica/server/internal/handler"
 	"github.com/multica-ai/multica/server/internal/realtime"
 	dbfx "github.com/multica-ai/multica/server/internal/testutil"
 )
 
+func TestPublicMCPOAuthLegacyRedirects(t *testing.T) {
+	if testPool == nil {
+		t.Skip("no database connection")
+	}
+
+	// An older client can have a mix of valid and retired callbacks.
+	const valid = "https://例子.example/callback"
+	const retired = "https://client.example/callback#"
+	const userinfo = "https://legacy-user@client.example/callback"
+	clientID := "moc_" + uuid.NewString()
+	uris, _ := json.Marshal([]string{valid, retired, userinfo})
+	if _, err := testPool.Exec(t.Context(), `
+		INSERT INTO mcp_oauth_client (client_id, client_name, redirect_uris)
+		VALUES ($1, 'Legacy client', $2)`, clientID, uris); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = testPool.Exec(context.Background(), "DELETE FROM mcp_oauth_auth_code WHERE client_id = $1", clientID)
+		_, _ = testPool.Exec(context.Background(), "DELETE FROM mcp_oauth_client WHERE client_id = $1", clientID)
+	})
+
+	for _, tc := range []struct {
+		uri  string
+		want int
+		hint string
+	}{
+		{retired, http.StatusBadRequest, "trailing #"},
+		{userinfo, http.StatusBadRequest, "unsupported"},
+		{"https://unregistered.example/callback#", http.StatusBadRequest, "trailing #"},
+		{"https://client.example/callback", http.StatusBadRequest, ""},
+		{"https://xn--fsqu00a.example/callback", http.StatusBadRequest, ""},
+		{valid, http.StatusOK, ""},
+	} {
+		params := url.Values{"client_id": {clientID}, "redirect_uri": {tc.uri}}
+		body, _ := json.Marshal(map[string]string{
+			"client_id":             clientID,
+			"redirect_uri":          tc.uri,
+			"workspace_id":          testWorkspaceID,
+			"code_challenge_method": "S256",
+			"code_challenge":        strings.Repeat("a", 43),
+		})
+		for _, req := range []*http.Request{
+			httptest.NewRequest(http.MethodGet, "/api/oauth/mcp/client?"+params.Encode(), nil),
+			httptest.NewRequest(http.MethodPost, "/api/oauth/mcp/authorize", bytes.NewReader(body)),
+		} {
+			req.Header.Set("Authorization", "Bearer "+testToken)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			testServer.Config.Handler.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Errorf("%s for %q returned %d, want %d", req.URL.Path, tc.uri, rec.Code, tc.want)
+			}
+			if tc.want != http.StatusBadRequest {
+				continue
+			}
+			if rec.Header().Get("Location") != "" || strings.Contains(rec.Body.String(), `"redirect_to"`) {
+				t.Errorf("%s returned a redirect for an invalid callback", req.URL.Path)
+			}
+			var refusal struct{ Code, Error string }
+			if err := json.Unmarshal(rec.Body.Bytes(), &refusal); err != nil {
+				t.Fatal(err)
+			}
+			if tc.hint == "" {
+				if refusal.Error != "redirect_uri is not allowed for this client" || refusal.Code != "" {
+					t.Errorf("unexpected registration mismatch response: %+v", refusal)
+				}
+				continue
+			}
+			if refusal.Code != "unsupported_redirect_uri" || !strings.Contains(refusal.Error, tc.hint) ||
+				!strings.Contains(refusal.Error, "reconnect") || !strings.Contains(refusal.Error, "register a new client") {
+				t.Errorf("%s missing recovery guidance: %+v", req.URL.Path, refusal)
+			}
+			if strings.Contains(rec.Body.String(), tc.uri) || strings.Contains(rec.Body.String(), valid) {
+				t.Errorf("%s disclosed a callback URI", req.URL.Path)
+			}
+		}
+	}
+	var unexpected int
+	if err := testPool.QueryRow(t.Context(), `
+		SELECT count(*) FROM mcp_oauth_auth_code WHERE client_id = $1 AND redirect_uri <> $2`,
+		clientID, valid).Scan(&unexpected); err != nil || unexpected != 0 {
+		t.Fatalf("unexpected authorization codes: %d, error: %v", unexpected, err)
+	}
+}
+
 func TestPublicMCPOAuth21AndResourcesEndToEnd(t *testing.T) {
+	t.Run("loopback", func(t *testing.T) {
+		testPublicMCPOAuthFlow(t, "http://127.0.0.1:54321/callback")
+	})
+	t.Run("internationalized domain", func(t *testing.T) {
+		testPublicMCPOAuthFlow(t, "https://例子.example/callback")
+	})
+}
+
+func testPublicMCPOAuthFlow(t *testing.T, redirectURI string) {
 	if testPool == nil {
 		t.Skip("no database connection")
 	}
@@ -100,12 +196,17 @@ func TestPublicMCPOAuth21AndResourcesEndToEnd(t *testing.T) {
 	asmReq := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil)
 	asmRec := httptest.NewRecorder()
 	router.ServeHTTP(asmRec, asmReq)
-	if asmRec.Code != http.StatusOK || !strings.Contains(asmRec.Body.String(), `"authorization_endpoint":"https://app.example.test/oauth/authorize"`) {
+	if asmRec.Code != http.StatusOK || !strings.Contains(asmRec.Body.String(), `"authorization_endpoint":"https://api.example.test/oauth/authorize"`) || !strings.Contains(asmRec.Body.String(), `"authorization_response_iss_parameter_supported":true`) {
 		t.Fatalf("unexpected authorization server metadata (%d): %s", asmRec.Code, asmRec.Body.String())
+	}
+	authzRedirReq := httptest.NewRequest(http.MethodGet, "/oauth/authorize?client_id=moc_demo&state=s1", nil)
+	authzRedirRec := httptest.NewRecorder()
+	router.ServeHTTP(authzRedirRec, authzRedirReq)
+	if authzRedirRec.Code != http.StatusFound || authzRedirRec.Header().Get("Location") != "https://app.example.test/oauth/authorize?client_id=moc_demo&state=s1" {
+		t.Fatalf("unexpected /oauth/authorize redirect (%d): %q", authzRedirRec.Code, authzRedirRec.Header().Get("Location"))
 	}
 
 	// 3. Dynamic Client Registration (RFC 7591).
-	redirectURI := "http://127.0.0.1:54321/callback"
 	dcrBody, _ := json.Marshal(map[string]any{
 		"client_name":                "Cursor Test",
 		"redirect_uris":              []string{redirectURI},
@@ -210,6 +311,9 @@ func TestPublicMCPOAuth21AndResourcesEndToEnd(t *testing.T) {
 	parsedRedirect, err := url.Parse(authResp.RedirectTo)
 	if err != nil {
 		t.Fatalf("parse redirect_to: %v", err)
+	}
+	if parsedRedirect.Scheme+"://"+parsedRedirect.Host+parsedRedirect.Path != redirectURI {
+		t.Fatalf("callback did not preserve registered destination %q", redirectURI)
 	}
 	code := parsedRedirect.Query().Get("code")
 	if !strings.HasPrefix(code, "mocd_") || parsedRedirect.Query().Get("state") != "st-123" {
@@ -404,5 +508,247 @@ func TestPublicMCPOAuth21AndResourcesEndToEnd(t *testing.T) {
 	})
 	if afterDelStatus != http.StatusUnauthorized {
 		t.Fatalf("access token after user grant disconnect status = %d, want 401", afterDelStatus)
+	}
+}
+
+func TestPublicMCPAuditLogsEndToEnd(t *testing.T) {
+	if testPool == nil {
+		t.Skip("no database connection")
+	}
+
+	fx := dbfx.New(testPool, testWorkspaceID, testUserID)
+	wsSlug := "mcp-audit-" + uuid.NewString()[:8]
+	wsID := fx.Workspace(t, "Audit Workspace", wsSlug, dbfx.Cols{"issue_prefix": "AUD"})
+	fx.Member(t, wsID, fx.UserID, "owner")
+
+	memberUser := fx.User(t, "Audit Member", "audit-member-"+uuid.NewString()+"@example.test")
+	fx.Member(t, wsID, memberUser, "member")
+
+	outsiderUser := fx.User(t, "Audit Outsider", "audit-outsider-"+uuid.NewString()+"@example.test")
+
+	fx.WorkspaceID = wsID
+	issueID := fx.Issue(t, "Audit target issue")
+	var issueIdentifier string
+	if err := testPool.QueryRow(context.Background(), `SELECT w.issue_prefix || '-' || i.number FROM issue i JOIN workspace w ON w.id = i.workspace_id WHERE i.id = $1`, issueID).Scan(&issueIdentifier); err != nil {
+		t.Fatalf("read issue identifier: %v", err)
+	}
+
+	t.Setenv("MULTICA_PUBLIC_URL", "https://api.example.test")
+	t.Setenv("MULTICA_APP_URL", "https://app.example.test")
+	router, _ := NewRouterWithOptions(testPool, realtime.NewHub(), events.New(), analytics.NoopClient{}, nil, RouterOptions{})
+
+	signJWT := func(uid, email string) string {
+		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+			"sub":   uid,
+			"email": email,
+			"exp":   time.Now().Add(time.Hour).Unix(),
+		}).SignedString(auth.JWTSecret())
+		if err != nil {
+			t.Fatalf("sign jwt: %v", err)
+		}
+		return tok
+	}
+	ownerJWT := signJWT(fx.UserID, "owner@example.test")
+	memberJWT := signJWT(memberUser, "member@example.test")
+	outsiderJWT := signJWT(outsiderUser, "outsider@example.test")
+
+	// 1. Register an arbitrary RFC 8252 custom scheme client (OpenCode).
+	dcrBody, _ := json.Marshal(map[string]any{
+		"client_name":                "OpenCode",
+		"redirect_uris":              []string{"opencode://oauth/callback"},
+		"token_endpoint_auth_method": "none",
+	})
+	dcrReq := httptest.NewRequest(http.MethodPost, "/oauth/register", bytes.NewReader(dcrBody))
+	dcrReq.Header.Set("Content-Type", "application/json")
+	dcrRec := httptest.NewRecorder()
+	router.ServeHTTP(dcrRec, dcrReq)
+	if dcrRec.Code != http.StatusCreated {
+		t.Fatalf("OpenCode DCR status = %d, body = %s", dcrRec.Code, dcrRec.Body.String())
+	}
+	var registered struct {
+		ClientID string `json:"client_id"`
+	}
+	_ = json.Unmarshal(dcrRec.Body.Bytes(), &registered)
+	t.Cleanup(func() {
+		_, _ = testPool.Exec(context.Background(), `DELETE FROM mcp_oauth_client WHERE client_id = $1`, registered.ClientID)
+	})
+
+	// 2. Execute MCP calls for owner (read-only PAT: 1 ok + 1 scope_denied) and member (rw PAT: 1 resource read ok).
+	ownerPAT := mintNamedScopedPATDirect(t, fx.UserID, "owner-client", []string{auth.PATScopeMCPRead}, wsID)
+	memberPAT := mintNamedScopedPATDirect(t, memberUser, "member-client", []string{auth.PATScopeMCPRead, auth.PATScopeMCPWrite}, wsID)
+
+	callMCP := func(token, clientHeader string, payload map[string]any) {
+		t.Helper()
+		raw, _ := json.Marshal(payload)
+		req := httptest.NewRequest(http.MethodPost, "/w/"+wsSlug+"/mcp", bytes.NewReader(raw))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		if clientHeader != "" {
+			req.Header.Set("X-MCP-Client", clientHeader)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("MCP status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	callMCP(ownerPAT, "", map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "list_issues", "arguments": map[string]any{}},
+	})
+	callMCP(ownerPAT, "", map[string]any{
+		"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+		"params": map[string]any{"name": "create_issue", "arguments": map[string]any{"title": "Blocked"}},
+	})
+	callMCP(memberPAT, "", map[string]any{
+		"jsonrpc": "2.0", "id": 3, "method": "resources/read",
+		"params": map[string]any{"uri": "multica://w/" + wsSlug + "/issues/" + issueIdentifier},
+	})
+
+	getLogs := func(jwtToken, query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/mcp/logs"+query, nil)
+		req.Header.Set("Authorization", "Bearer "+jwtToken)
+		req.Header.Set("X-Workspace-ID", wsID)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Another workspace has a log for the same user. Neither scope should
+	// include it in this workspace's rows or client options.
+	otherWS := fx.Workspace(t, "Other audit workspace", "other-"+uuid.NewString()[:8])
+	fx.Exec(t, `INSERT INTO mcp_call_log (id, workspace_id, user_id, token_name, tool_name, action_kind, status)
+ VALUES (gen_random_uuid(),$1,$2,'other-client','get_issue','read','ok')`, otherWS, fx.UserID)
+	t.Cleanup(func() {
+		_, _ = testPool.Exec(context.Background(), "DELETE FROM mcp_call_log WHERE workspace_id=$1", otherWS)
+	})
+
+	// 3. Owner scope=me sees own 2 calls and can_view_workspace=true.
+	meRec := getLogs(ownerJWT, "?scope=me")
+	if meRec.Code != http.StatusOK {
+		t.Fatalf("owner scope=me status = %d, body = %s", meRec.Code, meRec.Body.String())
+	}
+	var meResp handler.ListMCPCallLogsResponse
+	_ = json.Unmarshal(meRec.Body.Bytes(), &meResp)
+	if !meResp.CanViewWorkspace || len(meResp.Logs) != 2 || !reflect.DeepEqual(meResp.Clients, []string{"owner-client"}) {
+		t.Fatalf("unexpected owner scope=me response: %+v", meResp)
+	}
+
+	// 4. Owner scope=workspace sees all 3 calls (including member's resources/read),
+	//    supports status filter & keyset cursor pagination.
+	wsRec := getLogs(ownerJWT, "?scope=workspace&limit=2")
+	if wsRec.Code != http.StatusOK {
+		t.Fatalf("owner scope=workspace status = %d, body = %s", wsRec.Code, wsRec.Body.String())
+	}
+	var wsResp handler.ListMCPCallLogsResponse
+	_ = json.Unmarshal(wsRec.Body.Bytes(), &wsResp)
+	if len(wsResp.Logs) != 2 || !wsResp.HasMore || wsResp.NextCursor == "" {
+		t.Fatalf("unexpected owner scope=workspace page 1: %+v", wsResp)
+	}
+
+	page2 := "?scope=workspace&limit=2&before=" + url.QueryEscape(wsResp.NextCursor)
+	wsPage2Rec := getLogs(ownerJWT, page2)
+	var wsPage2 handler.ListMCPCallLogsResponse
+	_ = json.Unmarshal(wsPage2Rec.Body.Bytes(), &wsPage2)
+	if len(wsPage2.Logs) != 1 || wsPage2.HasMore {
+		t.Fatalf("unexpected owner scope=workspace page 2: %+v", wsPage2)
+	}
+
+	wantClients := []string{"member-client", "owner-client"}
+	if !reflect.DeepEqual(wsResp.Clients, wantClients) || !reflect.DeepEqual(wsPage2.Clients, wantClients) {
+		t.Fatalf("default requests must include workspace clients on both pages: %v, %v", wsResp.Clients, wsPage2.Clients)
+	}
+	admin := fx.User(t, "Audit Admin", "audit-admin-"+uuid.NewString()+"@example.test")
+	fx.Member(t, wsID, admin, "admin")
+	adminJWT := signJWT(admin, "admin@example.test")
+	// An opt-out only changes the clients array. A cursor grants no access.
+	leanPage := page2 + "&include_clients=false"
+	wsPage2.Clients = []string{}
+	for _, token := range []string{ownerJWT, adminJWT} {
+		rec := getLogs(token, leanPage)
+		var got handler.ListMCPCallLogsResponse
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !reflect.DeepEqual(got, wsPage2) {
+			t.Fatalf("unexpected workspace page without clients: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if rec := getLogs(memberJWT, leanPage); rec.Code != http.StatusForbidden {
+		t.Fatalf("member workspace pagination returned %d, want 403", rec.Code)
+	}
+	if rec := getLogs(outsiderJWT, leanPage); rec.Code != http.StatusNotFound {
+		t.Fatalf("outsider pagination returned %d, want 404", rec.Code)
+	}
+
+	deniedRec := getLogs(ownerJWT, "?scope=workspace&status=denied")
+	var deniedResp handler.ListMCPCallLogsResponse
+	_ = json.Unmarshal(deniedRec.Body.Bytes(), &deniedResp)
+	if len(deniedResp.Logs) != 1 || deniedResp.Logs[0].ToolName != "create_issue" {
+		t.Fatalf("unexpected status=denied filter: %+v", deniedResp)
+	}
+
+	// 5. Regular member can read scope=me (1 item: resources/read) with can_view_workspace=false,
+	//    but scope=workspace MUST return 403.
+	memberMeRec := getLogs(memberJWT, "?scope=me")
+	if memberMeRec.Code != http.StatusOK {
+		t.Fatalf("member scope=me status = %d, body = %s", memberMeRec.Code, memberMeRec.Body.String())
+	}
+	var memberMeResp handler.ListMCPCallLogsResponse
+	_ = json.Unmarshal(memberMeRec.Body.Bytes(), &memberMeResp)
+	if memberMeResp.CanViewWorkspace || len(memberMeResp.Logs) != 1 || memberMeResp.Logs[0].ToolName != "resources/read" || !reflect.DeepEqual(memberMeResp.Clients, []string{"member-client"}) {
+		t.Fatalf("unexpected member scope=me: %+v", memberMeResp)
+	}
+	memberPage := getLogs(memberJWT, "?scope=me&include_clients=false")
+	memberMeResp.Clients = []string{}
+	var memberLean handler.ListMCPCallLogsResponse
+	if memberPage.Code != http.StatusOK || json.Unmarshal(memberPage.Body.Bytes(), &memberLean) != nil || !reflect.DeepEqual(memberLean, memberMeResp) {
+		t.Fatalf("unexpected member response without clients: %d %s", memberPage.Code, memberPage.Body)
+	}
+	if rec := getLogs(ownerPAT, leanPage); rec.Code != http.StatusForbidden {
+		t.Fatalf("mcp-only PAT pagination returned %d, want 403", rec.Code)
+	}
+	if rec := getLogs(memberJWT, "?scope=workspace"); rec.Code != http.StatusForbidden {
+		t.Fatalf("member scope=workspace status = %d, want 403", rec.Code)
+	}
+
+	// 6. Outsider and MCP-only PAT must be rejected on logs read API, and an
+	//    outsider with an unbound PAT probing /w/{wsSlug}/mcp or /mcp with
+	//    X-Workspace-ID must NOT inject any log rows into wsID.
+	if rec := getLogs(outsiderJWT, "?scope=me"); rec.Code != http.StatusNotFound {
+		t.Fatalf("outsider status = %d, want 404", rec.Code)
+	}
+	if rec := getLogs(ownerPAT, "?scope=me"); rec.Code != http.StatusForbidden {
+		t.Fatalf("mcp-only PAT status = %d, want 403", rec.Code)
+	}
+
+	outsiderUnboundPAT := mintScopedPATDirect(t, outsiderUser, []string{auth.PATScopeMCPRead}, "")
+	callMCP(outsiderUnboundPAT, "EvilSpoofClient", map[string]any{
+		"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+		"params": map[string]any{"name": "create_issue", "arguments": map[string]any{"title": "Injected"}},
+	})
+	callMCP(outsiderUnboundPAT, "EvilSpoofClient", map[string]any{
+		"jsonrpc": "2.0", "id": 11, "method": "tools/call",
+		"params": map[string]any{"name": "nonexistent_tool", "arguments": map[string]any{}},
+	})
+	rootProbeBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "id": 12, "method": "tools/call",
+		"params": map[string]any{"name": "create_issue", "arguments": map[string]any{"workspace": wsID}},
+	})
+	rootProbeReq := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewReader(rootProbeBody))
+	rootProbeReq.Header.Set("Authorization", "Bearer "+outsiderUnboundPAT)
+	rootProbeReq.Header.Set("Content-Type", "application/json")
+	rootProbeReq.Header.Set("X-Workspace-ID", wsID)
+	rootProbeReq.Header.Set("X-MCP-Client", "EvilSpoofClient")
+	rootProbeRec := httptest.NewRecorder()
+	router.ServeHTTP(rootProbeRec, rootProbeReq)
+	if rootProbeRec.Code != http.StatusOK {
+		t.Fatalf("outsider root /mcp status = %d, body = %s", rootProbeRec.Code, rootProbeRec.Body.String())
+	}
+
+	var injectedCount int64
+	if err := testPool.QueryRow(context.Background(), `SELECT COUNT(*) FROM mcp_call_log WHERE workspace_id = $1 AND user_id = $2`, wsID, outsiderUser).Scan(&injectedCount); err != nil {
+		t.Fatalf("query injected log count: %v", err)
+	}
+	if injectedCount != 0 {
+		t.Fatalf("outsider injected %d mcp_call_log rows into victim workspace, want 0", injectedCount)
 	}
 }

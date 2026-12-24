@@ -12,7 +12,7 @@ export function RadioGroupItem<Value>({ className, ...props }: RadioPrimitive.Ro
   return (
     <RadioPrimitive.Root
       data-slot="radio-group-item"
-      className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border border-input text-primary outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-primary data-disabled:opacity-50", className)}
+      className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border border-input text-primary outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-checked:border-primary data-disabled:opacity-50", className)}
       {...props}
     >
       <RadioPrimitive.Indicator className="size-2 rounded-full bg-current" />

@@ -30,3 +30,13 @@ WITH side_agent AS (
     DELETE FROM subscription_pool_grant s WHERE NOT EXISTS (SELECT 1 FROM workspace x WHERE x.id = s.workspace_id)
 )
 SELECT 1;
+
+-- name: DeletePersonalProfilesByAgents :exec
+-- The personal model profiles of system agents about to be deleted.
+WITH profiles AS (
+    DELETE FROM model_profile p
+    USING agent a
+    WHERE a.id = p.owner_agent_id AND a.kind = 'system' AND a.id = ANY(@agent_ids::uuid[])
+    RETURNING p.id
+)
+DELETE FROM model_profile_option o WHERE o.profile_id IN (SELECT id FROM profiles);
